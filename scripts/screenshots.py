@@ -1,6 +1,6 @@
 """Capture README screenshots from a running instance.
 
-    python scripts/screenshots.py http://127.0.0.1:8000 [desktop|extra|mobile]
+    python scripts/screenshots.py http://127.0.0.1:8000 [desktop|winter|wind|mobile]
 
 Requires `pip install playwright requests && playwright install chromium`.
 Set SHOTS_PROXY_VIA_PYTHON=1 when the browser cannot reach map tiles directly
@@ -11,6 +11,7 @@ fetched with `requests`, which honours the usual proxy environment.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -48,7 +49,17 @@ async def run_demo(page: Page, title: str) -> None:
     await page.get_by_role("button", name=title).first.click()
     await page.wait_for_selector(".route-card", timeout=90_000)
     await page.wait_for_selector(".heat-status >> text=cells", state="attached", timeout=90_000)
+    await page.mouse.move(5, 5)  # no accidental hover highlight
+    await settle(page)
+
+
+async def settle(page: Page) -> None:
+    """Wait for the fly animation and for every visible map tile to load."""
     await page.wait_for_timeout(2500)
+    js = "() => document.querySelectorAll('.leaflet-tile-container img:not(.leaflet-tile-loaded)').length === 0"
+    with contextlib.suppress(Exception):  # a slow tile should not abort the run
+        await page.wait_for_function(js, timeout=25_000, polling=500)
+    await page.wait_for_timeout(1200)
 
 
 async def main() -> None:
@@ -56,7 +67,7 @@ async def main() -> None:
     logs: list[str] = []
     async with async_playwright() as p:
         browser = await p.chromium.launch(args=ARGS)
-        if PART in ("all", "desktop", "extra"):
+        if PART in ("all", "desktop", "winter", "wind"):
             ctx = await browser.new_context(viewport={"width": 1512, "height": 900}, device_scale_factor=2)
             await prepare(ctx)
             page = await ctx.new_page()
@@ -77,11 +88,12 @@ async def main() -> None:
             ticks = page.locator(".tl-cp")
             n = await ticks.count()
             await ticks.nth(min(n - 1, n // 2)).dispatch_event("pointerdown")
-            await page.wait_for_timeout(2200)
+            await settle(page)
             await page.screenshot(path=OUT / "04-checkpoint.png")
-        if PART in ("all", "extra"):
+        if PART in ("all", "winter"):
             await run_demo(page, "Chicago → Minneapolis")
             await page.screenshot(path=OUT / "05-winter.png")
+        if PART in ("all", "wind"):
             await run_demo(page, "Salt Lake City → Cheyenne")
             await page.screenshot(path=OUT / "06-wind-corridor.png")
         if PART in ("all", "mobile"):

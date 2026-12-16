@@ -691,6 +691,13 @@ input[type='number']::-webkit-inner-spin-button {
   color: #e9dcb8;
   font-size: 12px;
 }
+.reco-tradeoff strong {
+  color: var(--r-moderate);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-right: 6px;
+}
 .reco-more {
   margin-top: 9px;
   background: none;

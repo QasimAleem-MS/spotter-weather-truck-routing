@@ -53,11 +53,13 @@ export class HeatLayer extends L.Layer {
   setData(data: HeatmapResponse | null) {
     this.data = data
     if (data) {
-      this.grid.width = data.nx
-      this.grid.height = data.ny
-      this.image = this.gridCtx.createImageData(data.nx, data.ny)
-      this.soft.width = data.nx * SOFT_SCALE
-      this.soft.height = data.ny * SOFT_SCALE
+      // One transparent cell of padding on every side so the corridor fades
+      // out instead of ending in a hard edge at the grid boundary.
+      this.grid.width = data.nx + 2
+      this.grid.height = data.ny + 2
+      this.image = this.gridCtx.createImageData(data.nx + 2, data.ny + 2)
+      this.soft.width = this.grid.width * SOFT_SCALE
+      this.soft.height = this.grid.height * SOFT_SCALE
     }
     this.frameDirty = true
     this.schedule()
@@ -110,13 +112,16 @@ export class HeatLayer extends L.Layer {
     const px = img.data
     px.fill(0)
     const lut = this.lut
+    const nx = d.nx
+    const stride = nx + 2
     for (let k = 0; k < d.cells.length; k++) {
       const a = f0[k]
       const b = f1[k]
       if (a == null && b == null) continue
       const v = a == null ? b! : b == null ? a : a + (b - a) * t
       const li = Math.min(LUT_SIZE - 1, Math.max(0, Math.round(v * scale))) * 4
-      const o = d.cells[k] * 4
+      const cell = d.cells[k]
+      const o = ((Math.floor(cell / nx) + 1) * stride + (cell % nx) + 1) * 4
       px[o] = lut[li]
       px[o + 1] = lut[li + 1]
       px[o + 2] = lut[li + 2]
@@ -157,6 +162,8 @@ export class HeatLayer extends L.Layer {
     const hgt = se.y - nw.y
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(this.soft, nw.x, nw.y, w, hgt)
+    const cw = w / d.nx
+    const ch = hgt / d.ny
+    ctx.drawImage(this.soft, nw.x - cw, nw.y - ch, w + 2 * cw, hgt + 2 * ch)
   }
 }

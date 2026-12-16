@@ -49,7 +49,7 @@ export function Recommendation({ plan }: { plan: PlanResponse }) {
       </ul>
       {rec.tradeoff && (
         <p className="reco-tradeoff">
-          <span aria-hidden="true">⏱</span> {rec.tradeoff}
+          <strong>Trade-off</strong> {rec.tradeoff}
         </p>
       )}
       <button type="button" className="reco-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

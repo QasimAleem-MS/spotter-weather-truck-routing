@@ -220,10 +220,8 @@ def _recommendation(routes: list[dict], stats: list[ranking.RouteStats], order: 
             f"Every option crosses No Travel conditions. {best['name']} is the least exposed; "
             "consider delaying departure."
         )
-    elif all(s.severe_mi == 0 and s.high_mi == 0 for s in stats) and len(order) > 1:
-        headline = (
-            f"{best['name']} recommended: weather is manageable on every route, so this one wins on risk then time."
-        )
+    elif all(s.severe_mi == 0 and s.high_mi == 0 and s.avg_risk == 0 for s in stats) and len(order) > 1:
+        headline = f"{best['name']} recommended: no weather risk on any route, so the fastest one wins."
     else:
         headline = f"{best['name']} is the safest balance of weather risk and travel time."
     return {
