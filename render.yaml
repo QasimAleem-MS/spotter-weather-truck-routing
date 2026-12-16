@@ -1,0 +1,20 @@
+# Render Blueprint: New > Blueprint > pick this repo. One web service.
+services:
+  - type: web
+    name: stormline
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DEBUG
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+      # Allow a separately hosted frontend (for example on Vercel) to call the API.
+      - key: CORS_ALLOWED_ORIGIN_REGEXES
+        value: '^https://.*\.vercel\.app$'
+      - key: WEB_CONCURRENCY
+        value: "2"
