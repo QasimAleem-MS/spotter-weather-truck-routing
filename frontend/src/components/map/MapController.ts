@@ -54,7 +54,10 @@ export class MapController {
       zoomControl: false,
       attributionControl: true,
       preferCanvas: true,
-      zoomSnap: 0.25,
+      // Whole zoom levels only: Esri serves 256 px raster tiles, and any
+      // fractional zoom stretches them, which turns the label layer blurry.
+      zoomSnap: 1,
+      zoomDelta: 1,
       wheelPxPerZoomLevel: 90,
     })
     L.control.zoom({ position: 'topright' }).addTo(this.map)
@@ -67,8 +70,9 @@ export class MapController {
     labelPane.style.zIndex = '380'
     labelPane.style.pointerEvents = 'none'
 
-    L.tileLayer(TILE_BASE, { attribution: ATTRIBUTION, maxZoom: 16, className: 'sl-base' }).addTo(this.map)
-    if (TILE_LABELS) L.tileLayer(TILE_LABELS, { pane: 'labels', maxZoom: 16, className: 'sl-labels' }).addTo(this.map)
+    const tiles = { maxZoom: 16, maxNativeZoom: 16 }
+    L.tileLayer(TILE_BASE, { ...tiles, attribution: ATTRIBUTION, className: 'sl-base' }).addTo(this.map)
+    if (TILE_LABELS) L.tileLayer(TILE_LABELS, { ...tiles, pane: 'labels', className: 'sl-labels' }).addTo(this.map)
 
     this.renderer = L.canvas({ padding: 0.4, tolerance: 6 })
     this.heat.addTo(this.map)

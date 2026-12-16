@@ -108,7 +108,7 @@ kbd {
   /* Near-opaque instead of backdrop-filter: the heatmap repaints under the
      panel every animation frame and a live backdrop blur would re-rasterise
      with it (measured: p95 frame 270 ms with blur vs 16.8 ms without). */
-  background: linear-gradient(180deg, rgba(16, 20, 28, 0.95), rgba(10, 13, 19, 0.95));
+  background: linear-gradient(180deg, rgba(16, 20, 28, 0.98), rgba(10, 13, 19, 0.98));
   border-radius: 18px;
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -613,12 +613,14 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .ts-route {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 2px 7px;
   min-width: 0;
   font-weight: 600;
 }
 .ts-place {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1139,7 +1141,7 @@ input[type='number']::-webkit-inner-spin-button {
   bottom: 14px;
   padding: 10px 12px 8px;
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(16, 20, 28, 0.94), rgba(10, 13, 19, 0.94));
+  background: linear-gradient(180deg, rgba(16, 20, 28, 0.98), rgba(10, 13, 19, 0.98));
   box-shadow: var(--shadow);
   animation: rise 0.45s var(--ease) both;
 }

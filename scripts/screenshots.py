@@ -54,12 +54,30 @@ async def run_demo(page: Page, title: str) -> None:
 
 
 async def settle(page: Page) -> None:
-    """Wait for the fly animation and for every visible map tile to load."""
-    await page.wait_for_timeout(2500)
-    js = "() => document.querySelectorAll('.leaflet-tile-container img:not(.leaflet-tile-loaded)').length === 0"
+    """Wait until the map has stopped moving and every tile has loaded and
+    faded in. A tile drawn at any width other than 256 px means the map is
+    still between zoom levels, which reads as blurry labels. The map counts as
+    still once its pane and zoom transforms are unchanged for three polls in a
+    row, and finite CSS animations (panel and dock entrances) are done."""
+    await page.wait_for_timeout(1500)
+    js = """() => {
+        const tiles = [...document.querySelectorAll('.leaflet-tile-container img')]
+        const ready = tiles.length > 0 && tiles.every((t) =>
+            t.classList.contains('leaflet-tile-loaded') &&
+            getComputedStyle(t).opacity === '1' &&
+            Math.abs(t.getBoundingClientRect().width - 256) < 0.5)
+        const anims = document.getAnimations().filter((a) =>
+            a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)
+        const pane = document.querySelector('.leaflet-map-pane')
+        const key = (pane?.style.transform || '') + '|' +
+            [...document.querySelectorAll('.leaflet-tile-container')].map((c) => c.style.transform).join(';')
+        window.__still = key === window.__lastKey ? (window.__still || 0) + 1 : 0
+        window.__lastKey = key
+        return ready && anims.length === 0 && window.__still >= 3
+    }"""
     with contextlib.suppress(Exception):  # a slow tile should not abort the run
-        await page.wait_for_function(js, timeout=25_000, polling=500)
-    await page.wait_for_timeout(1200)
+        await page.wait_for_function(js, timeout=40_000, polling=500)
+    await page.wait_for_timeout(800)
 
 
 async def main() -> None:
