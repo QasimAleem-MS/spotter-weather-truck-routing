@@ -18,8 +18,16 @@ from .domain.risk import assess
 from .services import weather
 
 HOURS = 48
-MAX_DIM = 44  # cells along the longer side
+MAX_DIM = 40  # cells along the longer side
 MIN_CELL_M = 14_000  # finer than ~14 km adds no information over the model grid
+# Heatmap cells sample the forecast on a global 0.25 degree lattice. Nearby
+# trips (and repeat runs) then share cached forecasts, which matters because
+# Open-Meteo's free tier counts every location against a per-minute quota.
+LATTICE_DEG = 0.25
+
+
+def snap(p: LatLon) -> LatLon:
+    return (round(p[0] / LATTICE_DEG) * LATTICE_DEG, round(p[1] / LATTICE_DEG) * LATTICE_DEG)
 
 
 def _buffer_mi(routes: Sequence[Sequence[LatLon]]) -> float:
@@ -78,7 +86,7 @@ def build_grid(routes: Sequence[Sequence[LatLon]], max_points: int) -> dict:
 
 def build_heatmap(routes: Sequence[Sequence[LatLon]], departure_utc: datetime, load_lb: float) -> dict:
     grid = build_grid(routes, settings.HEATMAP_MAX_POINTS)
-    points: list[LatLon] = grid.pop("points")
+    points: list[LatLon] = [snap(p) for p in grid.pop("points")]
     start, end = weather.forecast_window(departure_utc)
     series = weather.get_series(points, start, end)
 

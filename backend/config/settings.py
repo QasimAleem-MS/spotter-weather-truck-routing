@@ -99,6 +99,9 @@ if not DEBUG:
 # --- Upstream APIs (all free, no key) -----------------------------------------
 OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org").rstrip("/")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com").rstrip("/")
+# Optional: a commercial Open-Meteo key (use with OPEN_METEO_URL=https://customer-api.open-meteo.com)
+# lifts the free tier's 600 locations per minute quota. Not needed to run the app.
+OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
 OPEN_METEO_GEOCODING_URL = os.environ.get("OPEN_METEO_GEOCODING_URL", "https://geocoding-api.open-meteo.com").rstrip(
     "/"
 )
@@ -114,7 +117,7 @@ TRUCK_SPEED_FACTOR = float(os.environ.get("TRUCK_SPEED_FACTOR", "1.15"))
 ROUTE_CACHE_SECONDS = 3600
 WEATHER_CACHE_SECONDS = 1800  # Open-Meteo models update hourly
 GEOMETRY_TOLERANCE_DEG = 0.0006  # ~60 m simplification for map display
-HEATMAP_MAX_POINTS = int(os.environ.get("HEATMAP_MAX_POINTS", "420"))
+HEATMAP_MAX_POINTS = int(os.environ.get("HEATMAP_MAX_POINTS", "180"))
 DEPARTURE_PAST_HOURS = 3
 DEPARTURE_MAX_DAYS = 7
 

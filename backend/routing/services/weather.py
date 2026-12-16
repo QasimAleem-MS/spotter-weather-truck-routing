@@ -140,6 +140,8 @@ def _fetch_batch(points: Sequence[LatLon], start: date, end: date) -> dict[LatLo
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
     }
+    if settings.OPEN_METEO_API_KEY:
+        params["apikey"] = settings.OPEN_METEO_API_KEY
     data = get_json("Open-Meteo", f"{settings.OPEN_METEO_URL}/v1/forecast", params, timeout=30)
     blocks = data if isinstance(data, list) else [data]
     if len(blocks) != len(points):

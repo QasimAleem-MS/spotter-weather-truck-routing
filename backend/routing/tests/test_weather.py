@@ -72,3 +72,10 @@ def test_forecast_window_and_rounding():
     start, end = forecast_window(datetime(2026, 12, 17, 23, 30, tzinfo=UTC))
     assert (end - start).days == 3
     assert round_point((39.7392, -104.9903)) == (39.7, -105.0)
+
+
+def test_heatmap_lattice_snap():
+    from routing.heatmap import snap
+
+    assert snap((39.74, -104.99)) == (39.75, -105.0)
+    assert snap((39.6, -104.86)) == (39.5, -104.75)

@@ -158,6 +158,18 @@ def test_upstream_failure_is_502(client, monkeypatch):
     assert r.json()["service"] == "OSRM"
 
 
+def test_rate_limit_is_503_with_retry_after(client, monkeypatch):
+    def limited(*a, **k):
+        raise UpstreamError("Open-Meteo", "free-tier rate limit reached", rate_limited=True)
+
+    monkeypatch.setattr(weather, "get_series", limited)
+    payload = {"departure": departure(), "load_lb": 1, "routes": [[list(p) for p in arc(ORIGIN, DEST, 0.0, 10)]]}
+    r = client.post("/api/heatmap", payload, format="json")
+    assert r.status_code == 503
+    assert r["Retry-After"] == "60"
+    assert r.json()["rate_limited"] is True
+
+
 def test_heatmap_frames(client, monkeypatch):
     monkeypatch.setattr(weather, "get_series", fake_series_factory(lambda p: 40.0))
     payload = {
@@ -170,7 +182,7 @@ def test_heatmap_frames(client, monkeypatch):
     h = r.json()
     assert h["hours"] == 48 and len(h["times"]) == 49
     n = len(h["cells"])
-    assert 0 < n <= 420
+    assert 0 < n <= 180
     assert all(len(frame) == n for frame in h["metrics"]["risk"])
     assert h["metrics"]["risk"][0][0] == 3  # 40 mph + 45,000 lb -> Severe
     assert h["bounds"]["north"] > h["bounds"]["south"]

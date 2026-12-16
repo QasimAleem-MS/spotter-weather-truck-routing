@@ -158,7 +158,10 @@ export const useStore = create<AppState>((set, get) => ({
   openForm: (open) => set({ formOpen: open }),
 }))
 
-async function loadHeat(plan: PlanResponse) {
+let heatRetry: number | undefined
+
+async function loadHeat(plan: PlanResponse, attempt = 0) {
+  window.clearTimeout(heatRetry)
   heatAbort?.abort()
   const ctrl = new AbortController()
   heatAbort = ctrl
@@ -172,6 +175,12 @@ async function loadHeat(plan: PlanResponse) {
   } catch (err) {
     if ((err as Error).name === 'AbortError') return
     useStore.setState({ heatStatus: 'error', heatError: (err as Error).message })
+    // The free weather API has a per-minute quota: retry once it has reset.
+    if (err instanceof ApiError && err.status === 503 && attempt === 0) {
+      heatRetry = window.setTimeout(() => {
+        if (useStore.getState().plan === plan) void loadHeat(plan, 1)
+      }, 45_000)
+    }
   }
 }
 

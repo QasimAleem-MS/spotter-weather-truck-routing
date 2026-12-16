@@ -18,10 +18,11 @@ _session: requests.Session | None = None
 class UpstreamError(Exception):
     """A third-party API failed or returned something unusable."""
 
-    def __init__(self, service: str, message: str):
+    def __init__(self, service: str, message: str, rate_limited: bool = False):
         super().__init__(f"{service}: {message}")
         self.service = service
         self.message = message
+        self.rate_limited = rate_limited
 
 
 def session() -> requests.Session:
@@ -43,6 +44,9 @@ def get_json(
     for attempt in range(retries + 1):
         try:
             r = session().get(url, params=params, timeout=timeout)
+            if r.status_code == 429 and "minutely" in r.text.lower():
+                # Open-Meteo's per-minute quota: retrying within seconds cannot succeed.
+                raise UpstreamError(service, "free-tier rate limit reached", rate_limited=True)
             if r.status_code == 429 or r.status_code >= 500:
                 last = UpstreamError(service, f"HTTP {r.status_code}")
                 time.sleep(0.6 * (attempt + 1))
@@ -58,5 +62,7 @@ def get_json(
         except ValueError as exc:  # invalid JSON
             raise UpstreamError(service, "invalid JSON response") from exc
     if isinstance(last, UpstreamError):
+        if "429" in last.message:
+            last.rate_limited = True
         raise last
     raise UpstreamError(service, f"unreachable ({last})")

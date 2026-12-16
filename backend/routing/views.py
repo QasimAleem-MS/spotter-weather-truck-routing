@@ -30,6 +30,18 @@ class PlanThrottle(AnonRateThrottle):
 
 def _upstream_error(exc: UpstreamError) -> Response:
     log.warning("upstream failure: %s", exc)
+    if exc.rate_limited:
+        return Response(
+            {
+                "error": "upstream",
+                "service": exc.service,
+                "rate_limited": True,
+                "retry_after": 60,
+                "detail": f"{exc.service} free tier is busy (per-minute quota). Try again in about a minute.",
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Retry-After": "60"},
+        )
     return Response(
         {
             "error": "upstream",
