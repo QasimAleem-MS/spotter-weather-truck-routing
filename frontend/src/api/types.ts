@@ -99,7 +99,13 @@ export interface PlanResponse {
   interval_mi: number
   truck_speed_factor: number
   routes: RouteOption[]
-  recommendation: { route_id: string; headline: string; reasons: string[]; criteria: string[] }
+  recommendation: {
+    route_id: string
+    headline: string
+    reasons: string[]
+    criteria: string[]
+    tradeoff: string | null
+  }
   warnings: string[]
   generated_at: string
   elapsed_ms: number

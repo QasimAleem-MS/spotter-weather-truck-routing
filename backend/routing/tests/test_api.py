@@ -101,11 +101,21 @@ def test_truck_factor_applied(client, three_routes, monkeypatch, settings):
     assert data["truck_speed_factor"] == 1.15
 
 
+def test_tradeoff_note_when_slower_route_wins_on_moderate_only(client, three_routes, monkeypatch):
+    # Moderate (28 mph) wind on the straight, fastest route only.
+    monkeypatch.setattr(weather, "get_series", fake_series_factory(lambda p: 28.0 if abs(p[0] - 35.0) < 0.05 else 10.0))
+    data = client.post("/api/plan", body(), format="json").json()
+    assert data["recommendation"]["route_id"] != "A"
+    assert "Route A is" in data["recommendation"]["tradeoff"]
+    assert "faster" in data["recommendation"]["tradeoff"]
+
+
 def test_calm_weather_fastest_wins(client, three_routes, monkeypatch):
     monkeypatch.setattr(weather, "get_series", fake_series_factory(lambda p: 5.0))
     data = client.post("/api/plan", body(), format="json").json()
     assert data["recommendation"]["route_id"] == "A"
     assert "faster" in data["routes"][1]["verdict"]
+    assert data["recommendation"]["tradeoff"] is None
 
 
 def test_interval_controls_checkpoint_count(client, three_routes, monkeypatch):

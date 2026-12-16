@@ -230,6 +230,7 @@ def _recommendation(routes: list[dict], stats: list[ranking.RouteStats], order: 
         "route_id": best["id"],
         "headline": headline,
         "reasons": reasons,
+        "tradeoff": _tradeoff(routes, stats, order),
         "criteria": [
             "No Travel miles (any = unsafe, ranked last)",
             "Fewest Severe miles",
@@ -238,6 +239,26 @@ def _recommendation(routes: list[dict], stats: list[ranking.RouteStats], order: 
             "Shortest travel time",
         ],
     }
+
+
+def _tradeoff(routes: list[dict], stats: list[ranking.RouteStats], order: list[int]) -> str | None:
+    """The spec ranks average risk above travel time, so a much slower route can
+    win on Moderate conditions alone. Keep that ranking, but tell the dispatcher
+    when the fastest route has the same Severe and High exposure."""
+    b = order[0]
+    f = min(range(len(stats)), key=lambda i: stats[i].duration_s)
+    if f == b or stats[f].unsafe:
+        return None
+    if ranking.deciding_criterion(stats[b], stats[f]) != "avg_risk":
+        return None
+    saved = stats[b].duration_s - stats[f].duration_s
+    if saved < 30 * 60:
+        return None
+    return (
+        f"{routes[f]['name']} is {_fmt_duration(saved)} faster with the same Severe and High mileage "
+        f"(average risk {stats[f].avg_risk:.2f}, Moderate conditions only). "
+        f"If the schedule is tight it is a reasonable call."
+    )
 
 
 def _warnings(routes: list[dict]) -> list[str]:

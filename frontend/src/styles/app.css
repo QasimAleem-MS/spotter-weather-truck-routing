@@ -682,6 +682,15 @@ input[type='number']::-webkit-inner-spin-button {
 .reco-list li::marker {
   color: var(--dim);
 }
+.reco-tradeoff {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(245, 194, 66, 0.08);
+  border: 1px solid rgba(245, 194, 66, 0.25);
+  color: #e9dcb8;
+  font-size: 12px;
+}
 .reco-more {
   margin-top: 9px;
   background: none;

@@ -47,6 +47,11 @@ export function Recommendation({ plan }: { plan: PlanResponse }) {
           <li key={r}>{r}</li>
         ))}
       </ul>
+      {rec.tradeoff && (
+        <p className="reco-tradeoff">
+          <span aria-hidden="true">⏱</span> {rec.tradeoff}
+        </p>
+      )}
       <button type="button" className="reco-more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? 'Hide' : 'How'} routes are scored
       </button>
