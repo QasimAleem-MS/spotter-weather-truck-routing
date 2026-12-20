@@ -106,6 +106,15 @@ OPEN_METEO_GEOCODING_URL = os.environ.get("OPEN_METEO_GEOCODING_URL", "https://g
     "/"
 )
 PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io").rstrip("/")
+# Free fallback when Open-Meteo is rate limited (common on shared cloud IPs).
+# MET Norway's terms require an identifying User-Agent and caching.
+MET_NORWAY_URL = os.environ.get("MET_NORWAY_URL", "https://api.met.no/weatherapi/locationforecast/2.0/compact").rstrip(
+    "/"
+)
+MET_NORWAY_USER_AGENT = os.environ.get(
+    "MET_NORWAY_USER_AGENT", "Stormline/1.0 github.com/QasimAleem-MS/spotter-weather-truck-routing"
+)
+TIMEZONE_FALLBACK_URL = os.environ.get("TIMEZONE_FALLBACK_URL", "https://timeapi.io").rstrip("/")
 HTTP_USER_AGENT = os.environ.get(
     "HTTP_USER_AGENT", "Stormline/1.0 (weather-aware truck routing; github.com/QasimAleem-MS)"
 )
@@ -118,6 +127,8 @@ ROUTE_CACHE_SECONDS = 3600
 WEATHER_CACHE_SECONDS = 1800  # Open-Meteo models update hourly
 GEOMETRY_TOLERANCE_DEG = 0.0006  # ~60 m simplification for map display
 HEATMAP_MAX_POINTS = int(os.environ.get("HEATMAP_MAX_POINTS", "180"))
+# Cells allowed when the heatmap has to use MET Norway (one request per cell).
+HEATMAP_FALLBACK_MAX_POINTS = int(os.environ.get("HEATMAP_FALLBACK_MAX_POINTS", "40"))
 DEPARTURE_PAST_HOURS = 3
 DEPARTURE_MAX_DAYS = 7
 

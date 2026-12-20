@@ -84,11 +84,27 @@ def build_grid(routes: Sequence[Sequence[LatLon]], max_points: int) -> dict:
     }
 
 
+def _grid_and_series(routes: Sequence[Sequence[LatLon]], start, end) -> tuple[dict, list[LatLon], dict, bool]:
+    """Full-size grid from Open-Meteo when it answers. When it is rate limited
+    the grid is rebuilt with fewer, larger cells so the MET Norway fallback
+    (one request per cell) stays within a polite request budget."""
+    cap = settings.HEATMAP_FALLBACK_MAX_POINTS
+    if not weather.primary_blocked():
+        grid = build_grid(routes, settings.HEATMAP_MAX_POINTS)
+        points = [snap(p) for p in grid.pop("points")]
+        try:
+            return grid, points, weather.get_series(points, start, end, fallback_limit=cap), False
+        except weather.FallbackTooLarge:
+            pass
+    grid = build_grid(routes, cap)
+    points = [snap(p) for p in grid.pop("points")]
+    return grid, points, weather.get_series(points, start, end, fallback_limit=cap), True
+
+
 def build_heatmap(routes: Sequence[Sequence[LatLon]], departure_utc: datetime, load_lb: float) -> dict:
-    grid = build_grid(routes, settings.HEATMAP_MAX_POINTS)
-    points: list[LatLon] = [snap(p) for p in grid.pop("points")]
     start, end = weather.forecast_window(departure_utc)
-    series = weather.get_series(points, start, end)
+    grid, points, series, reduced = _grid_and_series(routes, start, end)
+    sources = sorted({s.source for s in series.values()})
 
     frames_time = [departure_utc + timedelta(hours=h) for h in range(HOURS + 1)]
     wind: list[list[float | None]] = []
@@ -119,4 +135,6 @@ def build_heatmap(routes: Sequence[Sequence[LatLon]], departure_utc: datetime, l
         "times": [t.astimezone(UTC).isoformat().replace("+00:00", "Z") for t in frames_time],
         "metrics": {"risk": risk, "wind": wind, "precip": precip, "snow": snow},
         "units": {"risk": "level 0-4", "wind": "mph", "precip": "in/hr", "snow": "in/hr"},
+        "weather_sources": sources,
+        "reduced": reduced,
     }

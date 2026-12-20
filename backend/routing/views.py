@@ -28,19 +28,35 @@ class PlanThrottle(AnonRateThrottle):
     scope = "plan"
 
 
-def _upstream_error(exc: UpstreamError) -> Response:
+# Seconds a client should wait before retrying, by the quota that was hit.
+RETRY_AFTER = {"minute": 60, "hour": 900, "day": 900, None: 60}
+
+
+def rate_limit_detail(exc: UpstreamError) -> str:
+    if exc.limit == "day":
+        return f"{exc.service} daily request limit is used up for this server. It resets daily."
+    if exc.limit == "hour":
+        return f"{exc.service} hourly request limit is used up for this server. Try again later."
+    if exc.limit == "minute":
+        return f"{exc.service} free tier is busy (per-minute quota). Try again in about a minute."
+    return f"{exc.service} is rate limiting requests right now. Try again shortly."
+
+
+def _upstream_error(exc: UpstreamError, prefix: str = "") -> Response:
     log.warning("upstream failure: %s", exc)
     if exc.rate_limited:
+        retry = RETRY_AFTER.get(exc.limit, 60)
         return Response(
             {
                 "error": "upstream",
                 "service": exc.service,
                 "rate_limited": True,
-                "retry_after": 60,
-                "detail": f"{exc.service} free tier is busy (per-minute quota). Try again in about a minute.",
+                "limit": exc.limit,
+                "retry_after": retry,
+                "detail": prefix + rate_limit_detail(exc),
             },
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            headers={"Retry-After": "60"},
+            headers={"Retry-After": str(retry)},
         )
     return Response(
         {
@@ -107,5 +123,8 @@ def heat(request: Request) -> Response:
     try:
         result = heatmap.build_heatmap(data["routes"], data["departure"], data["load_lb"])
     except UpstreamError as exc:
-        return _upstream_error(exc)
+        # The route plan does not depend on the heatmap, so say so plainly.
+        response = _upstream_error(exc, prefix="Weather heatmap unavailable right now; the route plan is unaffected. ")
+        response.data["heatmap_unavailable"] = True
+        return response
     return Response(result)

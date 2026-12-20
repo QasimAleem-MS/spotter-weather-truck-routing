@@ -38,6 +38,6 @@ export function checkpointPopup(route: RouteOption, cp: Checkpoint, tz: string):
       ${factor('Snow', `${num(w.snow_in, 2)} in/hr`, r.snow, r.drivers.includes('snow'))}
     </div>
     <ul class="pp-reasons">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-    <div class="pp-foot">Forecast hour ${w.wind_hour ? formatEta(w.wind_hour, tz, false) : '–'} · Open-Meteo</div>
+    <div class="pp-foot">Forecast hour ${w.wind_hour ? formatEta(w.wind_hour, tz, false) : '–'} · ${esc(w.source ?? 'Open-Meteo')}</div>
   </div>`
 }

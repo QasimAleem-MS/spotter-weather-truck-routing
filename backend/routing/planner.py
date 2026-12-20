@@ -81,6 +81,7 @@ def _checkpoint_payload(i: int, n: int, s: Sample, dep: datetime, reading: weath
             "weather_code": r.weather_code if r else None,
             "wind_hour": _iso(r.wind_time) if r else None,
             "precip_hour": _iso(r.precip_time) if r else None,
+            "source": r.source if r else None,
         },
         "risk": {
             "level": a.level.key,
@@ -203,6 +204,7 @@ def plan_trip(req: TripRequest) -> dict:
         "routes": routes,
         "recommendation": _recommendation(routes, stats, order),
         "warnings": _warnings(routes),
+        "weather_sources": sorted({s.source for s in series.values()}),
         "generated_at": _iso(datetime.now(UTC)),
     }
 

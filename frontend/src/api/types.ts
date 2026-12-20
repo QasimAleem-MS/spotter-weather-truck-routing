@@ -19,6 +19,8 @@ export interface CheckpointWeather {
   snow_in: number | null
   temp_f: number | null
   weather_code: number | null
+  /** Forecast provider for this checkpoint: Open-Meteo, or MET Norway as fallback. */
+  source?: string | null
   wind_hour: string | null
   precip_hour: string | null
 }
@@ -107,6 +109,7 @@ export interface PlanResponse {
     tradeoff: string | null
   }
   warnings: string[]
+  weather_sources?: string[]
   generated_at: string
   elapsed_ms: number
 }
@@ -124,6 +127,9 @@ export interface HeatmapResponse {
   hours: number
   times: string[]
   metrics: Record<HeatMetric, Array<Array<number | null>>>
+  weather_sources?: string[]
+  /** True when fewer, larger cells were used because the fallback source answered. */
+  reduced?: boolean
 }
 
 export interface PlanRequest {

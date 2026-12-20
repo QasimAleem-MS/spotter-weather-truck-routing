@@ -14,6 +14,14 @@ def kmh_to_mph(kmh: float | None) -> float | None:
     return None if kmh is None else round(kmh / KMH_PER_MPH, 2)
 
 
+MPH_PER_MS = 2.2369363
+
+
+def ms_to_mph(ms: float | None) -> float | None:
+    """MET Norway wind, metres per second -> mph."""
+    return None if ms is None else round(ms * MPH_PER_MS, 2)
+
+
 def mm_to_in(mm: float | None) -> float | None:
     """Liquid precipitation, mm per hour -> inches per hour."""
     return None if mm is None else round(mm / MM_PER_INCH, 4)

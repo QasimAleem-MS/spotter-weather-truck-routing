@@ -18,7 +18,7 @@ DEST = (35.0, -95.0)  # ~280 mi due east
 def fake_series_factory(wind_fn):
     """Weather where wind depends on the location only; no rain or snow."""
 
-    def get_series(points, start, end):
+    def get_series(points, start, end, **kw):
         out = {}
         start_epoch = int(datetime(start.year, start.month, start.day, tzinfo=UTC).timestamp())
         n = 24 * ((end - start).days + 1)

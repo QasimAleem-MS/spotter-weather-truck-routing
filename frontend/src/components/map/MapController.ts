@@ -11,7 +11,7 @@ const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas'
 const TILE_BASE = import.meta.env.VITE_TILE_URL ?? `${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`
 const TILE_LABELS = import.meta.env.VITE_TILE_LABELS_URL ?? `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`
 const ATTRIBUTION =
-  'Basemap &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Routing <a href="https://project-osrm.org">OSRM</a> · Weather <a href="https://open-meteo.com">Open-Meteo</a>'
+  'Basemap &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Routing <a href="https://project-osrm.org">OSRM</a> · Weather <a href="https://open-meteo.com">Open-Meteo</a>, <a href="https://api.met.no">MET Norway</a>'
 
 interface RouteLayers {
   route: RouteOption

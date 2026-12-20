@@ -18,11 +18,33 @@ _session: requests.Session | None = None
 class UpstreamError(Exception):
     """A third-party API failed or returned something unusable."""
 
-    def __init__(self, service: str, message: str, rate_limited: bool = False):
+    def __init__(self, service: str, message: str, rate_limited: bool = False, limit: str | None = None):
         super().__init__(f"{service}: {message}")
         self.service = service
         self.message = message
         self.rate_limited = rate_limited
+        # Which quota was hit when the provider says so: "minute", "hour" or "day".
+        self.limit = limit
+
+
+def quota_kind(body: str) -> str | None:
+    """Which quota a 429 body names. Open-Meteo answers, for example,
+    {"reason": "Daily API request limit exceeded. Please try again tomorrow."}."""
+    text = body.lower()
+    if "minutely" in text or "per minute" in text:
+        return "minute"
+    if "hourly" in text or "per hour" in text:
+        return "hour"
+    if "daily" in text or "per day" in text or "tomorrow" in text:
+        return "day"
+    return None
+
+
+_LIMIT_TEXT = {
+    "minute": "per-minute request limit reached",
+    "hour": "hourly request limit reached",
+    "day": "daily request limit reached",
+}
 
 
 def session() -> requests.Session:
@@ -38,15 +60,23 @@ def session() -> requests.Session:
 
 
 def get_json(
-    service: str, url: str, params: dict[str, Any] | None = None, timeout: float = 20, retries: int = 2
+    service: str,
+    url: str,
+    params: dict[str, Any] | None = None,
+    timeout: float = 20,
+    retries: int = 2,
+    headers: dict[str, str] | None = None,
 ) -> Any:
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            r = session().get(url, params=params, timeout=timeout)
-            if r.status_code == 429 and "minutely" in r.text.lower():
-                # Open-Meteo's per-minute quota: retrying within seconds cannot succeed.
-                raise UpstreamError(service, "free-tier rate limit reached", rate_limited=True)
+            r = session().get(url, params=params, timeout=timeout, headers=headers)
+            if r.status_code == 429:
+                kind = quota_kind(r.text)
+                if kind:
+                    # A named quota (per minute, hour or day): retrying within
+                    # seconds cannot succeed, so fail fast and say which one.
+                    raise UpstreamError(service, _LIMIT_TEXT[kind], rate_limited=True, limit=kind)
             if r.status_code == 429 or r.status_code >= 500:
                 last = UpstreamError(service, f"HTTP {r.status_code}")
                 time.sleep(0.6 * (attempt + 1))
