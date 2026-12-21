@@ -3,6 +3,9 @@
 Both feeds are optional extras. Every call here is wrapped so that a slow,
 blocked or changed source can never break trip planning:
 
+* each source is read directly first; when the site refuses the server (HTTP
+  403 / firewall page) or times out, the same public URL is read through a
+  reader relay (``PMD_RELAY_URL`` / ``NHMP_RELAY_URL``; empty disables it);
 * each request has a short timeout (``PK_FEED_TIMEOUT``, 8 s) and no retries;
 * a good result is cached (PMD 1 h, NHMP 10 min) and also kept as a
   *last good* copy for 72 h, used when a later fetch fails;
@@ -29,9 +32,10 @@ from .http import UpstreamError, get_text
 
 log = logging.getLogger(__name__)
 
-PMD_KEY = "pk:pmd:v1"
-PMD_GOOD_KEY = "pk:pmd:good:v1"
+PMD_KEY = "pk:pmd:v2"
+PMD_GOOD_KEY = "pk:pmd:good:v2"
 PMD_FAIL_KEY = "pk:pmd:fail:v1"
+PMD_DIRECT_BLOCKED_KEY = "pk:pmd:direct-blocked:v1"
 NHMP_KEY = "pk:nhmp:v1"
 NHMP_GOOD_KEY = "pk:nhmp:good:v1"
 NHMP_FAIL_KEY = "pk:nhmp:fail:v1"
@@ -85,33 +89,73 @@ def _fmt_day(d: date) -> str:
 # --- PMD fog -------------------------------------------------------------------
 
 
-def _fetch_pmd() -> pmd_fog.FogBulletin:
+_BLOCK_MARKERS = (
+    "cf-error-details",
+    "Attention Required! | Cloudflare",
+    "Target URL returned error 403",  # reader relay reporting the site's refusal
+)
+
+
+def _pmd_page(url: str, via: str) -> pmd_fog.FogBulletin:
+    """One PMD page, read directly (HTML) or through the reader relay
+    (Markdown/text). Raises UpstreamError with a short reason."""
+    if via == "direct":
+        body = get_text("PMD", url, timeout=settings.PK_FEED_TIMEOUT, headers=_BROWSER_HEADERS)
+    else:
+        body = get_text(
+            "PMD",
+            settings.PMD_RELAY_URL + url,
+            timeout=settings.PK_FEED_TIMEOUT,
+            headers={"Accept": "text/plain", "X-Return-Format": "markdown"},
+        )
+    if any(m in body for m in _BLOCK_MARKERS):
+        raise UpstreamError("PMD", "blocked by the site's firewall")
+    b = pmd_fog.parse_any(body)
+    if not b.roads:
+        raise UpstreamError("PMD", "page format not recognised")
+    return b
+
+
+def _is_block(message: str) -> bool:
+    return message.startswith("HTTP 403") or "firewall" in message
+
+
+def _pmd_one(url: str) -> tuple[pmd_fog.FogBulletin | None, str | None, str | None]:
+    """(bulletin, via, error) for one page: direct first, then the relay when
+    the direct read is refused, times out or cannot connect."""
+    relay = settings.PMD_RELAY_URL
+    direct_err = None
+    if not cache.get(PMD_DIRECT_BLOCKED_KEY):
+        try:
+            return _pmd_page(url, "direct"), "direct", None
+        except UpstreamError as exc:
+            direct_err = exc.message
+        if _is_block(direct_err):
+            cache.set(PMD_DIRECT_BLOCKED_KEY, True, 3600)
+        elif direct_err == "page format not recognised" or not relay:
+            return None, None, direct_err
+        log.info("PMD direct fetch failed (%s)%s", direct_err, "; trying relay" if relay else "")
+    if not relay:
+        return None, None, direct_err or "direct access refused"
+    try:
+        return _pmd_page(url, "relay"), "relay", None
+    except UpstreamError as exc:
+        if direct_err is None or direct_err == exc.message:
+            return None, None, exc.message
+        return None, None, f"{direct_err}; relay: {exc.message}"
+
+
+def _fetch_pmd() -> tuple[pmd_fog.FogBulletin, str]:
     """Fetch and parse every PMD page; raise UpstreamError if none is usable."""
     urls = settings.PMD_FOG_URLS
-    errors: list[str] = []
-
-    def one(url: str) -> pmd_fog.FogBulletin | None:
-        try:
-            html = get_text("PMD", url, timeout=settings.PK_FEED_TIMEOUT, headers=_BROWSER_HEADERS)
-        except UpstreamError as exc:
-            errors.append(exc.message)
-            return None
-        if "cf-error-details" in html or "Attention Required! | Cloudflare" in html:
-            errors.append("blocked by the site's firewall")
-            return None
-        b = pmd_fog.parse_bulletin(html)
-        if not b.roads:
-            errors.append("page format not recognised")
-            return None
-        return b
-
     with ThreadPoolExecutor(max_workers=max(1, len(urls))) as pool:
-        results = list(pool.map(one, urls))
-    merged = pmd_fog.merge(*results)
+        results = list(pool.map(_pmd_one, urls))
+    merged = pmd_fog.merge(*(b for b, _, _ in results))
     if merged is None:
-        reason = sorted(set(errors))[0] if errors else "no data"
-        raise UpstreamError("PMD", reason)
-    return merged
+        errors = sorted({e for _, _, e in results if e})
+        raise UpstreamError("PMD", errors[0] if errors else "no data")
+    vias = {v for b, v, _ in results if b is not None and b.roads}
+    return merged, "relay" if "relay" in vias else "direct"
 
 
 def get_pmd_fog(now: datetime | None = None) -> FeedState:
@@ -122,8 +166,8 @@ def get_pmd_fog(now: datetime | None = None) -> FeedState:
         failed = cache.get(PMD_FAIL_KEY)
         if failed is None:
             try:
-                bulletin = _fetch_pmd()
-                hit = (now, bulletin)
+                bulletin, via = _fetch_pmd()
+                hit = (now, bulletin, via)
                 cache.set(PMD_KEY, hit, settings.PMD_CACHE_SECONDS)
                 cache.set(PMD_GOOD_KEY, hit, settings.PK_FEED_LAST_GOOD_SECONDS)
             except UpstreamError as exc:
@@ -144,7 +188,7 @@ def get_pmd_fog(now: datetime | None = None) -> FeedState:
                 )
             status = "cached"
             detail_prefix = f"PMD fog update could not be refreshed ({failed}); using the copy from "
-    fetched_at, bulletin = hit
+    fetched_at, bulletin, via = hit
     issued = bulletin.issue_date
     if pmd_fog.is_stale(issued, pk_today(now), settings.PMD_MAX_AGE_DAYS):
         when = f"issued {_fmt_day(issued)}" if issued else "no readable issue date"
@@ -154,12 +198,13 @@ def get_pmd_fog(now: datetime | None = None) -> FeedState:
             f"PMD fog update is out of date ({when}); fog is not included in the risk.",
             fetched_at,
             issued,
+            via=via,
         )
     if status == "cached":
         detail = f"{detail_prefix}{_iso(fetched_at)[:16].replace('T', ' ')} UTC (issued {_fmt_day(issued)})."
     else:
         detail = f"PMD fog update issued {_fmt_day(issued)}, {bulletin.sector_count} sectors."
-    return FeedState("PMD fog", status, detail, fetched_at, issued, bulletin=bulletin)
+    return FeedState("PMD fog", status, detail, fetched_at, issued, bulletin=bulletin, via=via)
 
 
 # --- NHMP advisories -----------------------------------------------------------

@@ -111,9 +111,7 @@ PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io").rstrip("/"
 MET_NORWAY_URL = os.environ.get("MET_NORWAY_URL", "https://api.met.no/weatherapi/locationforecast/2.0/compact").rstrip(
     "/"
 )
-MET_NORWAY_USER_AGENT = os.environ.get(
-    "MET_NORWAY_USER_AGENT", "Stormline/1.0 github.com/QasimAleem-MS/spotter-weather-truck-routing"
-)
+MET_NORWAY_USER_AGENT = os.environ.get("MET_NORWAY_USER_AGENT", "Stormline/1.0 stormline-ycax.onrender.com")
 TIMEZONE_FALLBACK_URL = os.environ.get("TIMEZONE_FALLBACK_URL", "https://timeapi.io").rstrip("/")
 HTTP_USER_AGENT = os.environ.get(
     "HTTP_USER_AGENT", "Stormline/1.0 (weather-aware truck routing; github.com/QasimAleem-MS)"
@@ -153,6 +151,10 @@ NHMP_API_URL = os.environ.get("NHMP_API_URL", "https://130.nhmp.gov.pk/api/v1/ad
 # NHMP's gateway refuses many cloud IP ranges. When the direct call fails the
 # same public URL is read through this reader relay (empty string disables it).
 NHMP_RELAY_URL = os.environ.get("NHMP_RELAY_URL", "https://r.jina.ai/")
+# PMD's site sits behind a Cloudflare rule that refuses many cloud IPs. On a
+# 403, firewall page or timeout the page is read through this relay, which
+# returns Markdown/text (empty string disables it).
+PMD_RELAY_URL = os.environ.get("PMD_RELAY_URL", "https://r.jina.ai/")
 PK_FEED_TIMEOUT = float(os.environ.get("PK_FEED_TIMEOUT", "8"))
 PMD_CACHE_SECONDS = 3600
 NHMP_CACHE_SECONDS = 600

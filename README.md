@@ -188,7 +188,7 @@ Fog steps follow PMD's own scale: shallow fog thins visibility but traffic keeps
 **Failure handling.** Neither feed can break trip planning. Each request has an 8 second timeout and no retries, runs beside the weather fetch, and is wrapped so any error becomes a status. A good answer is also kept as a last good copy for 72 hours; a failure is remembered for 5 minutes so a dead source costs one timeout, not one per request. The response's `road_feeds` block reports each feed as `ok`, `cached` (last good copy, with its time), `stale` or `unavailable`, with a plain sentence that the UI shows and `warnings` repeats.
 
 * **Stale fog.** A bulletin whose issue date is more than 2 days old (`PMD_MAX_AGE_DAYS`), or has no readable date, is reported as out of date and not applied.
-* **Blocked sources.** weather.gov.pk sits behind a Cloudflare rule that refuses many cloud IP ranges (HTTP 403); from such a server the fog feed reports "unavailable" and planning carries on with weather only. NHMP's API gateway refuses some cloud ranges too; the same public URL is then read through a reader relay (`NHMP_RELAY_URL`, default `https://r.jina.ai/`; set it empty to disable). Override sources with `PMD_FOG_URLS` and `NHMP_API_URL`.
+* **Blocked sources.** weather.gov.pk sits behind a Cloudflare rule that refuses many cloud IP ranges (HTTP 403), and NHMP's API gateway refuses some cloud ranges too. Each feed is read directly first; on a 403, a firewall page or a timeout the same public URL is read through a reader relay (`PMD_RELAY_URL` and `NHMP_RELAY_URL`, default `https://r.jina.ai/`; set either empty to disable). The relay returns the PMD page as Markdown/text, which the fog parser reads with the same rules as the HTML. If the relay is refused as well, the fog feed reports "unavailable" and planning carries on with weather only. Override sources with `PMD_FOG_URLS` and `NHMP_API_URL`.
 * **Unknown sectors.** A sector PMD adds or renames that is not in the lookup table is skipped and listed in `road_feeds.pmd_fog.unmapped_sectors`; re-run the build script to add it.
 
 Response additions (Pakistan routes only): `road_feeds` (`pmd_fog`, `nhmp`: status, detail, issue date, matched sectors, alerts on the routes); per route `road_alerts` and `fog_sectors`; per checkpoint `road` (`fog`, `advisories`) and `risk.weather_level` when a feed raised it.
@@ -243,12 +243,12 @@ Every setting is optional for local use. See [`.env.example`](.env.example) for 
 ## Tests and lint
 
 ```bash
-make test           # 296 pytest tests + 19 vitest tests
+make test           # 312 pytest tests + 19 vitest tests
 make lint           # ruff check, ruff format --check, oxlint, tsc
 ```
 
 * Backend tests cover every band edge, the load rules, max-of-factors, unit conversion, sampling, segment attribution, every ranking criterion and its explanation, OSRM alternative generation and de-duplication, forecast hour selection, and the API (validation, upstream failures, rate limiting) with upstream calls mocked.
-* Pakistan road feed tests run against saved PMD pages and NHMP API responses (`backend/routing/tests/fixtures/`): parser edge cases (letter case, unclosed cells, missing headers, odd dates, firewall and garbage pages), every fog and advisory rule, corridor matching (including M-2 versus the parallel GT Road), caching, last-good fallback, staleness, relay fallback, pagination, and end-to-end plans where feeds fail or crash and US trips never touch them. The PMD fixtures keep the published text and values; their markup is reconstructed because the live page refuses cloud IPs.
+* Pakistan road feed tests run against saved PMD pages and NHMP API responses (`backend/routing/tests/fixtures/`): parser edge cases (letter case, unclosed cells, missing headers, odd dates, firewall and garbage pages), every fog and advisory rule, corridor matching (including M-2 versus the parallel GT Road), caching, last-good fallback, staleness, relay fallback (including the PMD page as the relay's Markdown, and the relay's own firewall answer), pagination, and end-to-end plans where feeds fail or crash and US trips never touch them. The PMD fixtures keep the published text and values; their markup is reconstructed because the live page refuses cloud IPs.
 * Frontend tests cover geometry slicing, heatmap colour ramps, formatting and the road-feed badges and route summaries.
 * CI (`.github/workflows/ci.yml`) runs both on every push.
 

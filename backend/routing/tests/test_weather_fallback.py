@@ -170,7 +170,7 @@ def test_get_series_falls_back_to_met_and_dedupes(monkeypatch, no_sleep, setting
     assert router.count("met.no") == 2
     _url, params, headers = next(c for c in router.calls if "met.no" in c[0])
     assert headers["User-Agent"] == settings.MET_NORWAY_USER_AGENT
-    assert "github.com/QasimAleem-MS/spotter-weather-truck-routing" in headers["User-Agent"]
+    assert "stormline-ycax.onrender.com" in headers["User-Agent"]
     for key in ("lat", "lon"):
         assert len(params[key].split(".")[1]) <= 4
     # Open-Meteo is now skipped and the answers are cached: no new requests.

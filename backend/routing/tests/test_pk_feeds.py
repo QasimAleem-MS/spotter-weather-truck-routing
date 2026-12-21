@@ -195,3 +195,89 @@ def test_get_all_never_raises(monkeypatch):
     fog, adv = pk_feeds.get_all(NOW)
     assert fog.status == adv.status == "unavailable"
     assert fog.payload()["name"] == "PMD fog" and adv.payload()["fetched_at"] is None
+
+
+# --- PMD relay ------------------------------------------------------------------
+
+MOTORWAY_MD = (FIX / "pmd_motorway_relay.md").read_text()
+HIGHWAY_MD = (FIX / "pmd_highway_relay.md").read_text()
+RELAY_CLOUDFLARE = (FIX / "pmd_relay_cloudflare.md").read_text()
+
+
+def test_pmd_direct_403_uses_relay_markdown(fake):
+    f = fake(
+        [
+            ("r.jina.ai/https://weather.gov.pk/nwfc/motorway", MOTORWAY_MD),
+            ("r.jina.ai/https://weather.gov.pk/nwfc/highway", HIGHWAY_MD),
+            ("https://weather.gov.pk", UpstreamError("PMD", "HTTP 403")),
+        ]
+    )
+    st = pk_feeds.get_pmd_fog(NOW)
+    assert st.status == "ok" and st.via == "relay"
+    assert st.bulletin.sector_count == 28 and st.issued.isoformat() == "2026-12-17"
+    assert any(u.startswith("https://r.jina.ai/https://weather.gov.pk/") for u in f.calls)
+    # The direct refusal is remembered: the next fetch goes straight to the relay.
+    from django.core.cache import cache
+
+    cache.delete(pk_feeds.PMD_KEY)
+    f.calls.clear()
+    assert pk_feeds.get_pmd_fog(NOW).status == "ok"
+    assert all(u.startswith("https://r.jina.ai/") for u in f.calls)
+
+
+def test_pmd_direct_timeout_uses_relay(fake):
+    fake(
+        [
+            ("r.jina.ai/https://weather.gov.pk/nwfc/motorway", MOTORWAY_MD),
+            ("r.jina.ai/https://weather.gov.pk/nwfc/highway", HIGHWAY_MD),
+            ("https://weather.gov.pk", UpstreamError("PMD", "timed out")),
+        ]
+    )
+    st = pk_feeds.get_pmd_fog(NOW)
+    assert st.status == "ok" and st.via == "relay"
+
+
+def test_pmd_firewall_page_uses_relay(fake):
+    fake(
+        [
+            ("r.jina.ai/https://weather.gov.pk/nwfc/motorway", MOTORWAY_MD),
+            ("r.jina.ai/https://weather.gov.pk/nwfc/highway", HIGHWAY_MD),
+            ("https://weather.gov.pk", CLOUDFLARE),
+        ]
+    )
+    assert pk_feeds.get_pmd_fog(NOW).via == "relay"
+
+
+def test_pmd_relay_also_blocked_is_unavailable(fake):
+    fake([("r.jina.ai", RELAY_CLOUDFLARE), ("https://weather.gov.pk", UpstreamError("PMD", "HTTP 403"))])
+    st = pk_feeds.get_pmd_fog(NOW)
+    assert st.status == "unavailable" and not st.usable
+    assert "HTTP 403; relay: blocked by the site's firewall" in st.detail
+
+
+def test_pmd_direct_ok_does_not_touch_relay(fake):
+    f = fake([("motorway", MOTORWAY), ("highway", HIGHWAY)])
+    st = pk_feeds.get_pmd_fog(NOW)
+    assert st.via == "direct"
+    assert not any("r.jina.ai" in u for u in f.calls)
+
+
+def test_pmd_changed_layout_does_not_try_relay(fake):
+    f = fake([("weather.gov.pk", "<html><body><p>Fog update moved</p></body></html>")])
+    assert pk_feeds.get_pmd_fog(NOW).status == "unavailable"
+    assert not any("r.jina.ai" in u for u in f.calls)
+
+
+def test_pmd_relay_disabled(fake, settings):
+    settings.PMD_RELAY_URL = ""
+    f = fake([("r.jina.ai", MOTORWAY_MD), ("https://weather.gov.pk", UpstreamError("PMD", "HTTP 403"))])
+    st = pk_feeds.get_pmd_fog(NOW)
+    assert st.status == "unavailable" and "HTTP 403" in st.detail
+    assert not any("r.jina.ai" in u for u in f.calls)
+
+
+def test_pmd_relay_stale_bulletin_stays_stale(fake):
+    fake([("r.jina.ai", MOTORWAY_MD), ("https://weather.gov.pk", UpstreamError("PMD", "HTTP 403"))])
+    st = pk_feeds.get_pmd_fog(datetime(2026, 12, 21, 13, tzinfo=UTC))
+    assert st.status == "stale" and st.via == "relay"
+    assert "issued 17 Dec 2026" in st.detail

@@ -15,6 +15,10 @@ once, collects every ``<table>``, and names each table by the last road code
 A row is a sector row when its first cell has text and the header row of its
 table gave at least three time windows. Anything it cannot read is skipped,
 never guessed.
+
+A reader relay returns the same page as Markdown/text instead;
+:func:`parse_bulletin_text` reads that form with the same rules, and
+:func:`parse_any` picks whichever reader the body needs.
 """
 
 from __future__ import annotations
@@ -293,6 +297,84 @@ def parse_bulletin(html: str) -> FogBulletin:
         if table is not None:
             roads.append(table)
     return FogBulletin(parse_issue_date(text), tuple(roads))
+
+
+_MD_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(.*)$")
+_MD_SEPARATOR_RE = re.compile(r"^[\s|:\-]+$")
+
+
+def _md_clean(text: str) -> str:
+    """Drop Markdown emphasis and link syntax, collapse whitespace."""
+    t = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)  # [label](url) -> label
+    t = t.replace("**", " ").replace("__", " ").replace("`", " ")
+    return " ".join(t.split())
+
+
+def parse_bulletin_text(text: str) -> FogBulletin:
+    """Parse the same page delivered as Markdown or plain text, as a reader
+    relay returns it ("| Sector | 5 PM - 8 PM | ... |" rows under "#### M2 ...").
+
+    Mirrors :func:`parse_bulletin`: a table is a run of lines holding at least
+    three ``|`` separated cells; it is named by the last road code in a heading
+    before it, or failing that in the text before it. Separator rows
+    (``|---|---|``) and blank lines inside a table are skipped. Never raises.
+    """
+    text_parts: list[str] = []
+    tables: list[tuple[str | None, list[list[str]]]] = []
+    rows: list[list[str]] | None = None
+    last_heading: str | None = None
+    last_text: str | None = None
+
+    def close() -> None:
+        nonlocal rows, last_heading, last_text
+        if rows:
+            tables.append((last_heading or last_text, rows))
+            last_heading = last_text = None
+        rows = None
+
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.count("|") >= 2:
+            if _MD_SEPARATOR_RE.match(line):
+                continue
+            cells = [_md_clean(c) for c in line.strip("|").split("|")]
+            if len([c for c in cells if c]) >= 2:
+                if rows is None:
+                    rows = []
+                rows.append(cells)
+                continue
+        close()
+        clean = _md_clean(line)
+        text_parts.append(clean)
+        h = _MD_HEADING_RE.match(raw)
+        code = road_code(clean)
+        if code:
+            if h:
+                last_heading = code
+            else:
+                last_text = code
+    close()
+    roads = [t for t in (_parse_table(name, r) for name, r in tables) if t is not None]
+    return FogBulletin(parse_issue_date(" ".join(text_parts)), tuple(roads))
+
+
+def parse_any(body: str) -> FogBulletin:
+    """Parse a page that may be HTML (direct fetch) or Markdown/text (relay).
+
+    HTML is tried first when the body looks like HTML; when that yields no
+    road tables the Markdown reader is tried, and the better result wins.
+    """
+    body = body or ""
+    looks_html = bool(re.search(r"<\s*(table|html|body|div)\b", body, re.IGNORECASE))
+    first = parse_bulletin(body) if looks_html else parse_bulletin_text(body)
+    if first.roads:
+        return first
+    second = parse_bulletin_text(body) if looks_html else parse_bulletin(body)
+    if second.roads:
+        return second
+    return FogBulletin(first.issue_date or second.issue_date, ())
 
 
 def _parse_table(name: str | None, rows: list[list[str]]) -> RoadTable | None:

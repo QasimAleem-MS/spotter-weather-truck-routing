@@ -232,3 +232,62 @@ def test_every_fixture_sector_has_coordinates(motorway, highway):
         for road in b.roads:
             for s in road.sectors:
                 assert pmd_fog.sector_key(s.road, s.sector) in table, f"{s.road} {s.sector}"
+
+
+# --- Relay (Markdown / text) form ------------------------------------------------
+# pmd_*_relay.md: the HTML fixtures as a reader relay returns them (GFM tables
+# under "#### M2 ..." headings, with the relay's Title/URL Source header).
+# pmd_motorway_reader.txt: the live 17 Dec 2026 motorway page as fetched by a
+# text reader on 21 Dec 2026 (loose pipe rows, ** emphasis left in).
+# pmd_relay_cloudflare.md: the relay's real answer when PMD's firewall refuses it.
+
+_FIX = Path(__file__).parent / "fixtures"
+
+
+def _fx(name):
+    return (_FIX / name).read_text()
+
+
+@pytest.mark.parametrize("page", ["motorway", "highway"])
+def test_relay_markdown_matches_html(page):
+    html = pmd_fog.parse_bulletin(_fx(f"pmd_{page}.html"))
+    md = pmd_fog.parse_any(_fx(f"pmd_{page}_relay.md"))
+    assert md.roads and md == html
+
+
+def test_relay_markdown_reads_m2_sectors():
+    b = pmd_fog.parse_bulletin_text(_fx("pmd_motorway_relay.md"))
+    assert b.issue_date.isoformat() == "2026-12-17"
+    m2 = next(r for r in b.roads if r.road == "M2")
+    assert m2.sectors[0].sector == "Islamabad - Kallar Kahar"
+    assert len(m2.windows) == 8 and m2.windows[3].label == "2 AM - 5 AM"
+    assert m2.sectors[0].levels[3] == pmd_fog.Fog.SHALLOW
+
+
+def test_relay_highway_n5_sections():
+    b = pmd_fog.parse_any(_fx("pmd_highway_relay.md"))
+    assert {r.road for r in b.roads} >= {"N5-1", "N5-5"}
+
+
+def test_loose_reader_text():
+    b = pmd_fog.parse_any(_fx("pmd_motorway_reader.txt"))
+    assert b.issue_date.isoformat() == "2026-12-17"
+    assert b.sector_count == 16
+    m1 = next(r for r in b.roads if r.road == "M1")
+    assert m1.sectors[0].sector == "Peshawar - Sawabi"
+    assert m1.sectors[0].levels[4] == pmd_fog.Fog.MODERATE  # lower-case "moderate"
+
+
+def test_relay_cloudflare_answer_has_no_tables():
+    b = pmd_fog.parse_any(_fx("pmd_relay_cloudflare.md"))
+    assert b.roads == () and b.issue_date is None
+
+
+def test_markdown_table_without_road_name_is_skipped():
+    md = "| Sector | 5 PM - 8 PM | 8 PM - 11 PM | 11 PM - 2 AM |\n|---|---|---|---|\n| A - B | Dense | Dense | Dense |"
+    assert pmd_fog.parse_bulletin_text(md).roads == ()
+
+
+def test_markdown_garbage_never_raises():
+    for junk in ["", "|||", "| | |\n|---|", "#### M2\n| x |", None]:
+        assert pmd_fog.parse_any(junk).roads == ()

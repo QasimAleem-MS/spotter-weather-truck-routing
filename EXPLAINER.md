@@ -153,7 +153,7 @@ If B and A had the same Severe and High miles and B won only because its average
 
 What we did not use from Django: models, the ORM, migrations, admin, templates, sessions, auth. The service is stateless.
 
-## 7. Likely interviewer questions
+## 7. Likely questions
 
 1. **Why read the forecast at the ETA and not now?** Because the truck is not at mile 400 now. A storm arriving at hour 6 at mile 400 only matters if the truck is there at hour 6. Each checkpoint has its own ETA from cumulative truck time.
 2. **How do you get three routes from OSRM?** Ask for native alternatives first. If fewer than three distinct ones come back, route through a waypoint pushed sideways from the midpoint (18%, 32%, 10% of trip length, both sides), and keep candidates that are under 45% longer than the fastest and share less than 85% of their road with routes already kept.
@@ -176,7 +176,7 @@ What we did not use from Django: models, the ORM, migrations, admin, templates, 
 ## 8. Loom script (about 8 minutes)
 
 **0:00 to 0:40 Intro**
-"Hi, I'm Qasim. This is Stormline, a weather-aware truck routing tool for the Spotter take-home. It finds up to three routes, checks the forecast at the hour the truck reaches each checkpoint, applies the load rules, and recommends the safest route with a reason. React, Vite, TypeScript and Leaflet on the front, Django and DRF on the back, and only free APIs: OSRM, Open-Meteo, Photon and Esri tiles."
+"Hi, I'm Qasim. This is Stormline, a weather-aware truck routing tool. It finds up to three routes, checks the forecast at the hour the truck reaches each checkpoint, applies the load rules, and recommends the safest route with a reason. React, Vite, TypeScript and Leaflet on the front, Django and DRF on the back, and only free APIs: OSRM, Open-Meteo, Photon and Esri tiles."
 
 **0:40 to 2:30 Demo: Dallas to Denver, 42,000 lb**
 * Click the Dallas to Denver demo trip. Point out the form values: departure in origin-local time, 42,000 lb, every 25 miles.
