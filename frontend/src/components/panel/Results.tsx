@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { PlanResponse } from '../../api/types'
 import { formatDayTime, formatLb, tzAbbr } from '../../lib/format'
 import { RULES } from '../../lib/risk'
+import { feedBadges, otherWarnings } from '../../lib/roadFeeds'
 import { useStore } from '../../state/store'
 import { RouteCard } from './RouteCard'
 
@@ -100,11 +101,39 @@ export function RouteList({ plan }: { plan: PlanResponse }) {
       {ordered.map((r, i) => (
         <RouteCard key={r.id} route={r} tz={plan.timezone} index={i} />
       ))}
-      {plan.warnings.map((w) => (
+      <RoadFeedsNote plan={plan} />
+      {otherWarnings(plan).map((w) => (
         <p key={w} className="warn-note">
           {w}
         </p>
       ))}
     </section>
+  )
+}
+
+/** Source badges for the Pakistan road feeds, with a plain note when one is
+ *  unavailable or out of date. Renders nothing outside Pakistan. */
+export function RoadFeedsNote({ plan }: { plan: PlanResponse }) {
+  const badges = feedBadges(plan)
+  if (!badges.length) return null
+  return (
+    <div className="feeds" aria-label="Pakistan road feeds">
+      <div className="feeds-badges">
+        {badges.map((b) => (
+          <span key={b.key} className={`feed-badge is-${b.status}`} title={b.detail}>
+            <span className="feed-dot" aria-hidden="true" />
+            {b.label}
+            <small>{b.state}</small>
+          </span>
+        ))}
+      </div>
+      <ul className="feeds-notes">
+        {badges.map((b) => (
+          <li key={b.key} className={`is-${b.status}`}>
+            {b.detail}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

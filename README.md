@@ -2,7 +2,7 @@
 
 Stormline plans a truck trip between two places, finds up to three route options, checks the forecast at the hour the truck actually reaches each point on each route, applies the load-weight wind rules, and recommends the safest route with a plain-English reason.
 
-Built for the Spotter take-home with **React + Vite + TypeScript + Leaflet** on the frontend and **Django + Django REST Framework** on the backend, using free public APIs only (OSRM, Open-Meteo, Photon, Esri basemap tiles). No API key is needed to run it.
+Built with **React + Vite + TypeScript + Leaflet** on the frontend and **Django + Django REST Framework** on the backend, using free public APIs only (OSRM, Open-Meteo, Photon, Esri basemap tiles). No API key is needed to run it.
 
 ![Dallas to Denver, three routes ranked](docs/screenshots/02-plan.png)
 
@@ -23,7 +23,8 @@ More shots: [winter corridor](docs/screenshots/05-winter.png), [mobile](docs/scr
 4. Open-Meteo hourly forecasts are read **at each checkpoint's ETA**, not at departure time.
 5. Each checkpoint is scored Low, Moderate, High, Severe or No Travel from wind, rain and snow, with the load rules on top.
 6. Each checkpoint's level is spread over the miles around it, the routes are ranked, and the best one is explained.
-7. The map draws every route coloured by risk, a 48-hour corridor heatmap (risk, wind, rain or snow) you can scrub or play, a truck marker that follows the selected route over time, and a timeline with one lane per route.
+7. For trips in Pakistan, the PMD motorway/highway fog bulletin and NHMP travel advisories (closures, diversions, lane closures) are matched to the route and can raise a checkpoint's risk. Everywhere else the plan is weather only, exactly as before. See [Pakistan road feeds](#pakistan-road-feeds).
+8. The map draws every route coloured by risk, a 48-hour corridor heatmap (risk, wind, rain or snow) you can scrub or play, a truck marker that follows the selected route over time, and a timeline with one lane per route.
 
 ## Architecture
 
@@ -154,6 +155,44 @@ Example from Salt Lake City to Cheyenne with 45,000 lb on the day the screenshot
 
 The plan and heatmap endpoints are throttled per client (`PLAN_RATE`, default 40/min). All upstream calls share one HTTP session with timeouts, a descriptive User-Agent and a small retry policy.
 
+## Pakistan road feeds
+
+Routes that touch Pakistan also read two public road feeds. Routes elsewhere never call them and their response is unchanged (no `road_feeds` key, no extra checkpoint fields).
+
+| Feed | Source | How it is read |
+|---|---|---|
+| PMD fog | [Motorway](https://weather.gov.pk/nwfc/motorway-fog-update) and [highway](https://weather.gov.pk/nwfc/highway-fog-update) fog updates, Pakistan Meteorological Department | Static HTML. Per road (M1, M2, M3, M4, M5, M9, M11, M14, N5-1 ... N50), a table of sectors such as "Islamabad - Kallar Kahar" against eight 3-hour windows from 5 PM (Pakistan time), each No Fog, Shallow, Moderate or Dense in any letter case, plus an Issue Date. The parser (`domain/pmd_fog.py`) does not rely on CSS classes: it names each table by the last road code in a heading before it, finds the header row by its time windows, and skips anything it cannot read. Cached 1 hour. |
+| NHMP advisory | National Highways & Motorway Police travel advisories. The page at nhmp.gov.pk/travel-advisory is rendered in the browser from NHMP's public read-only JSON API, `https://130.nhmp.gov.pk/api/v1/advisories` (cursor paginated, also `/api/v1/travel-advisory/geojson`) | JSON with category (road_works, diversion, fog, weather, traffic), road status (open / partial / closed), carriageway, start and end coordinates, diversion, published and expiry times. Cached 10 minutes. |
+
+**Placing PMD sectors on the map.** PMD names sectors, not coordinates. Each sector's endpoint towns and motorway interchanges were geocoded once and hard-coded in `scripts/build_pk_fog_sectors.py`, which routes every sector once on OSRM, keeps only the steps on the road PMD means (for example only the M-2 steps of "Islamabad - Kallar Kahar"), simplifies the line and writes `backend/routing/data/pk_fog_sectors.json` (34 sectors, 19 KB). A route *travels* a sector only when at least 60% of the sector lies within 2 km of it, which keeps the M-2 and the parallel N-5 (GT Road) apart even though both link Islamabad and Lahore. Checkpoints whose stretch of road lies on the matched part get the sector's fog for the window containing **their ETA**.
+
+**NHMP matching.** An advisory applies when its start (and end, if any) lies within 1 km of the route, it is active at the ETA there (published, not expired, not resolved), and its carriageway matches the direction of travel (northbound / southbound judged from the route's heading over a few miles; unknown or ambiguous counts as affected).
+
+**How the feeds change risk.** A feed sets a floor on a checkpoint's risk, combined with the weather level by `max`, so it can only make a checkpoint riskier:
+
+| Signal | Checkpoint risk |
+|---|---|
+| PMD Shallow fog | at least **Moderate** |
+| PMD Moderate fog | at least **High** |
+| PMD Dense fog | **Severe** |
+| NHMP full closure with no diversion | **No Travel** (route flagged unsafe) |
+| NHMP closure with traffic diverted onto another road | at least **High**, plus a warning naming the diversion |
+| NHMP fog alert | visibility under 50 m Severe, under 200 m High, otherwise Moderate |
+| NHMP carriageway closure with contraflow, lane closure, partial diversion, road works | **warning only**, no risk change |
+| NHMP shoulder-only closure, weather, congestion, toll notices | shown, no risk change |
+
+Fog steps follow PMD's own scale: shallow fog thins visibility but traffic keeps moving (Moderate), moderate fog is when NHMP starts slowing or convoying traffic (High), dense fog is when motorway sections are closed (Severe rather than No Travel, because PMD forecasts the condition, not a closure; an actual closure arrives through NHMP). Contraflows and lane closures are routine on the motorways and slow traffic without making it unsafe; scoring them would let the average-risk rule in the ranking push trucks onto far longer detours, so they are warnings.
+
+**Explanations and UI.** Checkpoint reasons say what raised them ("PMD fog: Shallow on M2 Islamabad - Kallar Kahar, 2 AM - 5 AM PKT (Moderate)", "NHMP: M-2 closed, no diversion given (No Travel)", "NHMP warning: ... (no risk change)") and `drivers` gains `fog` or `road`. Route cards show chips such as "PMD fog · 3 checkpoints" and "NHMP · 2 contraflows · 1 partial closure"; the results panel shows **PMD fog** and **NHMP advisory** source badges with their state; checkpoint popups list fog and advisories.
+
+**Failure handling.** Neither feed can break trip planning. Each request has an 8 second timeout and no retries, runs beside the weather fetch, and is wrapped so any error becomes a status. A good answer is also kept as a last good copy for 72 hours; a failure is remembered for 5 minutes so a dead source costs one timeout, not one per request. The response's `road_feeds` block reports each feed as `ok`, `cached` (last good copy, with its time), `stale` or `unavailable`, with a plain sentence that the UI shows and `warnings` repeats.
+
+* **Stale fog.** A bulletin whose issue date is more than 2 days old (`PMD_MAX_AGE_DAYS`), or has no readable date, is reported as out of date and not applied.
+* **Blocked sources.** weather.gov.pk sits behind a Cloudflare rule that refuses many cloud IP ranges (HTTP 403); from such a server the fog feed reports "unavailable" and planning carries on with weather only. NHMP's API gateway refuses some cloud ranges too; the same public URL is then read through a reader relay (`NHMP_RELAY_URL`, default `https://r.jina.ai/`; set it empty to disable). Override sources with `PMD_FOG_URLS` and `NHMP_API_URL`.
+* **Unknown sectors.** A sector PMD adds or renames that is not in the lookup table is skipped and listed in `road_feeds.pmd_fog.unmapped_sectors`; re-run the build script to add it.
+
+Response additions (Pakistan routes only): `road_feeds` (`pmd_fog`, `nhmp`: status, detail, issue date, matched sectors, alerts on the routes); per route `road_alerts` and `fog_sectors`; per checkpoint `road` (`fog`, `advisories`) and `risk.weather_level` when a feed raised it.
+
 ## Assumptions
 
 * **No hours-of-service stops.** ETAs assume continuous driving. A 16 hour trip is treated as 16 hours of driving, with no 30 minute break or 10 hour reset.
@@ -204,12 +243,13 @@ Every setting is optional for local use. See [`.env.example`](.env.example) for 
 ## Tests and lint
 
 ```bash
-make test           # 125 pytest tests + 14 vitest tests
+make test           # 296 pytest tests + 19 vitest tests
 make lint           # ruff check, ruff format --check, oxlint, tsc
 ```
 
 * Backend tests cover every band edge, the load rules, max-of-factors, unit conversion, sampling, segment attribution, every ranking criterion and its explanation, OSRM alternative generation and de-duplication, forecast hour selection, and the API (validation, upstream failures, rate limiting) with upstream calls mocked.
-* Frontend tests cover geometry slicing, heatmap colour ramps and formatting.
+* Pakistan road feed tests run against saved PMD pages and NHMP API responses (`backend/routing/tests/fixtures/`): parser edge cases (letter case, unclosed cells, missing headers, odd dates, firewall and garbage pages), every fog and advisory rule, corridor matching (including M-2 versus the parallel GT Road), caching, last-good fallback, staleness, relay fallback, pagination, and end-to-end plans where feeds fail or crash and US trips never touch them. The PMD fixtures keep the published text and values; their markup is reconstructed because the live page refuses cloud IPs.
+* Frontend tests cover geometry slicing, heatmap colour ramps, formatting and the road-feed badges and route summaries.
 * CI (`.github/workflows/ci.yml`) runs both on every push.
 
 Screenshots are produced by `scripts/screenshots.py` (Playwright) against a running instance.
@@ -241,8 +281,11 @@ Deploy the API on Render or Railway as above, then import the repo in Vercel wit
 backend/
   config/            Django settings, root urls, wsgi
   routing/
-    domain/          pure logic: risk.py, ranking.py, geo.py, units.py
-    services/        OSRM, Open-Meteo, geocoding, shared HTTP
+    domain/          pure logic: risk.py, ranking.py, geo.py, units.py,
+                     pmd_fog.py, nhmp.py, corridor.py (Pakistan road feeds)
+    services/        OSRM, Open-Meteo, geocoding, PMD/NHMP feeds, shared HTTP
+    data/            pk_fog_sectors.json (PMD sector lines)
+    pk_roads.py      applies the Pakistan road feeds to routes
     planner.py       plan pipeline
     heatmap.py       corridor heatmap
     serializers.py   request validation
@@ -255,7 +298,7 @@ frontend/
   src/components/    panel, map (Leaflet controller, heat layer), dock
   src/lib/           geometry, heat ramps, formatting, demo trips
 docs/screenshots/    README images
-scripts/             screenshot capture
+scripts/             screenshot capture, PMD sector table builder
 ```
 
 See [EXPLAINER.md](EXPLAINER.md) for a guided walkthrough of the code and the reasoning behind it.

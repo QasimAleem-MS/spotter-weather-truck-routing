@@ -12,6 +12,28 @@ function factor(label: string, value: string, level: string, driving: boolean) {
   </div>`
 }
 
+function roadFactors(cp: Checkpoint, drivers: string[]): string {
+  const road = cp.road
+  if (!road || (!road.fog && road.advisories.length === 0)) return ''
+  const rows: string[] = []
+  if (road.fog) {
+    rows.push(factor('Fog', `${esc(road.fog.level)} <small>PMD ${esc(road.fog.road)}</small>`, road.fog.risk, drivers.includes('fog')))
+  }
+  for (const a of road.advisories) {
+    if (a.level !== 'low') {
+      rows.push(factor('Road', `${esc(a.label)} <small>NHMP</small>`, a.level, drivers.includes('road')))
+    } else {
+      const tag = a.warning ? 'Warning' : 'Notice'
+      rows.push(`<div class="pp-f">
+        <span class="pp-fl">Road</span>
+        <span class="pp-fv">${esc(a.label)} <small>NHMP</small></span>
+        <span class="pp-chip ${a.warning ? 'r-moderate' : 'r-low'}">${tag}</span>
+      </div>`)
+    }
+  }
+  return `<div class="pp-factors pp-road">${rows.join('')}</div>`
+}
+
 export function checkpointPopup(route: RouteOption, cp: Checkpoint, tz: string): string {
   const w = cp.weather
   const r = cp.risk
@@ -37,6 +59,7 @@ export function checkpointPopup(route: RouteOption, cp: Checkpoint, tz: string):
       ${factor('Rain', `${num(w.rain_in, 2)} in/hr`, r.rain, r.drivers.includes('rain'))}
       ${factor('Snow', `${num(w.snow_in, 2)} in/hr`, r.snow, r.drivers.includes('snow'))}
     </div>
+    ${roadFactors(cp, r.drivers)}
     <ul class="pp-reasons">${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
     <div class="pp-foot">Forecast hour ${w.wind_hour ? formatEta(w.wind_hour, tz, false) : '–'} · ${esc(w.source ?? 'Open-Meteo')}</div>
   </div>`

@@ -1,6 +1,7 @@
 import type { RouteOption } from '../../api/types'
 import { formatEta, formatMiles } from '../../lib/format'
 import { RISK_LABEL, RISK_ORDER } from '../../lib/risk'
+import { alertTone, roadSummary } from '../../lib/roadFeeds'
 import { useStore } from '../../state/store'
 
 interface Props {
@@ -27,6 +28,7 @@ export function RouteCard({ route, tz, index }: Props) {
   const select = useStore((s) => s.select)
   const hover = useStore((s) => s.hover)
   const st = route.stats
+  const road = roadSummary(route)
 
   return (
     <button
@@ -92,6 +94,16 @@ export function RouteCard({ route, tz, index }: Props) {
         <span className="rc-arrive">Arrive {formatEta(route.arrival, tz)}</span>
         {st.unsafe && <span className="rc-nt">{formatMiles(st.no_travel_mi)} mi No Travel</span>}
       </div>
+      {(road.alerts || road.fogCheckpoints > 0) && (
+        <div className="rc-road">
+          {road.fogCheckpoints > 0 && (
+            <span className={`rc-road-chip r-${road.fogLevel}`}>
+              PMD fog · {road.fogCheckpoints} checkpoint{road.fogCheckpoints === 1 ? '' : 's'}
+            </span>
+          )}
+          {road.alerts && <span className={`rc-road-chip r-${alertTone(road)}`}>NHMP · {road.alerts}</span>}
+        </div>
+      )}
       {!route.recommended && <p className="rc-verdict">{route.verdict}</p>}
     </button>
   )

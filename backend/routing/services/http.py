@@ -96,3 +96,24 @@ def get_json(
             last.rate_limited = True
         raise last
     raise UpstreamError(service, f"unreachable ({last})")
+
+
+def get_text(
+    service: str,
+    url: str,
+    params: dict[str, Any] | None = None,
+    timeout: float = 8,
+    headers: dict[str, str] | None = None,
+) -> str:
+    """One GET, no retries, for optional feeds that must fail fast."""
+    try:
+        r = session().get(url, params=params, timeout=timeout, headers=headers)
+    except (requests.Timeout, requests.ConnectionError) as exc:
+        raise UpstreamError(service, "timed out" if isinstance(exc, requests.Timeout) else "unreachable") from exc
+    except requests.RequestException as exc:
+        raise UpstreamError(service, f"request failed ({exc.__class__.__name__})") from exc
+    if r.status_code == 429:
+        raise UpstreamError(service, "HTTP 429", rate_limited=True)
+    if r.status_code >= 400:
+        raise UpstreamError(service, f"HTTP {r.status_code}")
+    return r.text

@@ -1,0 +1,226 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.711358,
+     31.859668
+    ]
+   },
+   "properties": {
+    "id": 2005,
+    "uuid": "55d1a7dc-db33-45d7-93a9-623e4284ef88",
+    "title": "Lanes 1 and 2 closed on M-2",
+    "category": "road_works",
+    "severity": "advisory",
+    "route_name": "M-2",
+    "carriageway": "southbound",
+    "direction_label": "Southbound",
+    "start_km": 77,
+    "end_km": 77,
+    "start_landmark": "Gujayana",
+    "end_landmark": null,
+    "location": "Gujayana",
+    "end_location": "KM 77",
+    "visibility_meters": null,
+    "speed_limit_kmh": 60,
+    "message": "M-2 Southbound near Gujayana (KM 77): Lanes 1 and 2 are closed due to road maintenance work. Lane 3 is open. Maximum speed 60 km/h. Drive carefully.",
+    "icon_type": "road_works",
+    "pin_color": "#f97316",
+    "published_at": "2026-12-21T12:23:06+05:00",
+    "expires_at": "2026-12-21T18:23:06+05:00",
+    "snapped_start": [
+     73.711358,
+     31.859668
+    ],
+    "snapped_end": null,
+    "resolved_at": null,
+    "closure_type": "multiple_lanes",
+    "road_status": "partial",
+    "toll_plaza": null,
+    "reason": "maintenance",
+    "reason_label": "Road maintenance",
+    "lane_count": 3,
+    "lanes": {
+     "1": "closed",
+     "2": "closed"
+    },
+    "lanes_affected": "Lane 1 and Lane 2 closed",
+    "closed_vehicles": [],
+    "diversion": {
+     "available": false,
+     "from": null,
+     "via": null,
+     "to": null
+    },
+    "alternate_route": null,
+    "advice": null,
+    "route_label": "Kot Momin → Lahore"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     72.771265,
+     32.635157
+    ]
+   },
+   "properties": {
+    "id": 1897,
+    "uuid": "673e741d-6fd6-4e44-9ffb-7755052dd348",
+    "title": "Road closed on M-2",
+    "category": "road_works",
+    "severity": "critical",
+    "route_name": "M-2",
+    "carriageway": "southbound",
+    "direction_label": "Southbound",
+    "start_km": 220,
+    "end_km": 218,
+    "start_landmark": "Rest Area + Workshop (North), Peer Khara",
+    "end_landmark": null,
+    "location": "Rest Area + Workshop (North), Peer Khara",
+    "end_location": "KM 218",
+    "visibility_meters": null,
+    "speed_limit_kmh": 0,
+    "message": "M-2 Southbound at Rest Area, Peer Khara (KM 220 to 218) is closed to all traffic due to road maintenance work. Diversion: from 220 take the opposite carriageway and rejoin at 218. Please avoid unnecessary travel and follow NHMP instructions.",
+    "icon_type": "road_works",
+    "pin_color": "#dc2626",
+    "published_at": "2026-12-19T11:20:00+05:00",
+    "expires_at": "2026-12-26T11:20:00+05:00",
+    "snapped_start": [
+     72.771265,
+     32.635157
+    ],
+    "snapped_end": [
+     72.782887,
+     32.6196
+    ],
+    "resolved_at": null,
+    "closure_type": "full",
+    "road_status": "closed",
+    "toll_plaza": null,
+    "reason": "maintenance",
+    "reason_label": "Road maintenance",
+    "lane_count": 3,
+    "lanes": {
+     "1": "closed",
+     "2": "closed",
+     "3": "closed"
+    },
+    "lanes_affected": "All lanes closed",
+    "closed_vehicles": [],
+    "diversion": {
+     "available": true,
+     "from": "220",
+     "via": "the opposite carriageway",
+     "to": "218"
+    },
+    "alternate_route": "From 220 via the opposite carriageway, rejoin at 218",
+    "advice": "Please avoid unnecessary travel.",
+    "route_label": "Islamabad → Kot Momin"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     68.029253,
+     26.695061
+    ]
+   },
+   "properties": {
+    "id": 123,
+    "uuid": "e7d49bee-badb-42d1-9b8b-b7989d1b5d5e",
+    "title": "Road Maintenance & Lane Restriction (N-5)",
+    "category": "road_works",
+    "severity": "advisory",
+    "route_name": "N-5",
+    "carriageway": "both",
+    "direction_label": "Both directions",
+    "start_km": 328,
+    "end_km": 382,
+    "start_landmark": "Sadooja Chowk",
+    "end_landmark": "Halani Gate",
+    "location": "Sadooja Chowk",
+    "end_location": "Halani Gate",
+    "visibility_meters": null,
+    "speed_limit_kmh": 60,
+    "message": "Road maintenance in progress on N-5 (Both Directions) between Sadooja Chowk and Hallani Gate (KM 328 to 382) under Beat-29. diversion restricted. Advisory speed limit: 60 km/h. Please slow down and observe work zone signage.",
+    "icon_type": "road_works",
+    "pin_color": "#f97316",
+    "published_at": "2026-11-22T11:44:23+05:00",
+    "expires_at": "2027-01-03T15:44:23+05:00",
+    "snapped_start": [
+     68.029253,
+     26.695061
+    ],
+    "snapped_end": [
+     68.285709,
+     27.077509
+    ],
+    "resolved_at": null,
+    "closure_type": null,
+    "road_status": null,
+    "toll_plaza": null,
+    "reason": null,
+    "reason_label": null,
+    "lane_count": null,
+    "lanes": null,
+    "lanes_affected": null,
+    "closed_vehicles": [],
+    "diversion": {
+     "available": true,
+     "from": null,
+     "via": null,
+     "to": null
+    },
+    "alternate_route": "Diversion available",
+    "advice": null,
+    "route_label": "Hala ⇄ Halani"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      73.220208,
+      33.763864
+     ],
+     [
+      73.222067,
+      33.763959
+     ],
+     [
+      73.223614,
+      33.764367
+     ],
+     [
+      73.225364,
+      33.763902
+     ],
+     [
+      73.226869,
+      33.764812
+     ]
+    ]
+   },
+   "properties": {
+    "parent_advisory_id": 2011,
+    "type": "advisory_span",
+    "side": "N",
+    "direction": "northbound",
+    "category": "weather",
+    "severity": "warning",
+    "color": "#3b82f6"
+   }
+  }
+ ]
+}

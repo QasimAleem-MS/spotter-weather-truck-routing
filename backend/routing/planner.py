@@ -5,11 +5,14 @@ pure modules in :mod:`routing.domain`; this module only wires them together.
 
 from __future__ import annotations
 
+import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from django.conf import settings
 
+from . import pk_roads
 from .domain import ranking
 from .domain.geo import LatLon, Sample, cumulative, point_at, sample_every, simplify
 from .domain.risk import Risk, assess
@@ -17,6 +20,8 @@ from .domain.units import m_to_mi
 from .services import osrm, weather
 
 ROUTE_LETTERS = "ABC"
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -129,7 +134,12 @@ def plan_trip(req: TripRequest) -> dict:
     samples = [sample_every(t.raw.coords, t.cum_mi, t.cum_s, req.interval_mi) for t in tracks]
 
     start, end = weather.forecast_window(req.departure_utc)
-    series = weather.get_series(((s.lat, s.lon) for route in samples for s in route), start, end)
+    # Pakistan road feeds (PMD fog, NHMP advisories) load beside the weather.
+    # They are optional: any failure leaves pk as None or a state that says why.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pk_future = pool.submit(_pk_context, [t.raw.coords for t in tracks])
+        series = weather.get_series(((s.lat, s.lon) for route in samples for s in route), start, end)
+        pk = pk_future.result()
 
     via_labels = distinct_via_labels([t.raw.via_roads for t in tracks])
     routes: list[dict] = []
@@ -143,6 +153,14 @@ def plan_trip(req: TripRequest) -> dict:
                 _checkpoint_payload(i, len(smp), s, req.departure_utc, ser.at(eta) if ser else None, req.load_lb)
             )
         levels: list[Risk] = [c.pop("_level") for c in cps]
+        road_extras = None
+        if pk is not None:
+            try:
+                levels, road_extras = pk_roads.apply_to_route(
+                    pk, t.raw.coords, t.cum_mi, t.cum_s, cps, req.departure_utc
+                )
+            except Exception:
+                log.exception("applying Pakistan road feeds failed; route %s keeps weather-only risk", idx)
         segs = ranking.attribute_segments([c["mile"] for c in cps], levels, t.cum_mi[-1])
         st = ranking.route_stats(segs, t.cum_s[-1])
         stats.append(st)
@@ -182,6 +200,8 @@ def plan_trip(req: TripRequest) -> dict:
                 ],
             }
         )
+        if road_extras is not None:
+            routes[-1].update(road_extras)
 
     order = ranking.rank(stats)
     for pos, i in enumerate(order):
@@ -193,7 +213,7 @@ def plan_trip(req: TripRequest) -> dict:
         routes[i]["verdict"] = ranking.explain_pair(best["name"], stats[best_i], routes[i]["name"], stats[i])
     best["verdict"] = "Recommended"
 
-    return {
+    result = {
         "origin": {"name": req.origin_name, "lat": req.origin[0], "lon": req.origin[1]},
         "destination": {"name": req.destination_name, "lat": req.destination[0], "lon": req.destination[1]},
         "departure": _iso(req.departure_utc),
@@ -207,6 +227,30 @@ def plan_trip(req: TripRequest) -> dict:
         "weather_sources": sorted({s.source for s in series.values()}),
         "generated_at": _iso(datetime.now(UTC)),
     }
+    if pk is not None:
+        result["road_feeds"] = pk_roads.feeds_payload(pk, routes)
+        result["warnings"] += pk_roads.feed_warnings(pk) + _road_alert_warnings(routes, best)
+    return result
+
+
+def _pk_context(route_coords):
+    try:
+        return pk_roads.fetch_context(route_coords)
+    except Exception:
+        log.exception("Pakistan road feeds failed")
+        return pk_roads.unavailable_context(route_coords)
+
+
+def _road_alert_warnings(routes: list[dict], best: dict) -> list[str]:
+    """One line per NHMP alert on the recommended route that raises risk to
+    High or above (a closure, or a closure with a diversion onto another road)."""
+    out = []
+    for a in best.get("road_alerts", []):
+        if a["level"] in ("high", "severe", "no_travel"):
+            line = f"{best['name']}: NHMP reports {a['label']} near mile {a['start_mi']:.0f}."
+            if line not in out:
+                out.append(line)
+    return out
 
 
 def _recommendation(routes: list[dict], stats: list[ranking.RouteStats], order: list[int]) -> dict:

@@ -1755,3 +1755,91 @@ input[type='number']::-webkit-inner-spin-button {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Pakistan road feeds (PMD fog, NHMP advisories) ---------- */
+.feeds {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ink-1);
+  border: 1px solid var(--line);
+}
+.feeds-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 11px var(--font-mono);
+  padding: 4px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line-2);
+  color: var(--text, #e8edf3);
+  white-space: nowrap;
+}
+.feed-badge small {
+  font-weight: 500;
+  color: var(--muted);
+}
+.feed-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+.feed-badge.is-ok .feed-dot {
+  background: var(--r-low);
+}
+.feed-badge.is-cached .feed-dot,
+.feed-badge.is-stale .feed-dot {
+  background: var(--r-moderate);
+}
+.feed-badge.is-unavailable .feed-dot {
+  background: var(--dim);
+}
+.feeds-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.feeds-notes .is-stale,
+.feeds-notes .is-cached {
+  color: var(--r-moderate);
+}
+.rc-road {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rc-road-chip {
+  font: 600 10.5px var(--font-mono);
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--ink-3);
+  border-left: 3px solid var(--dim);
+  color: #c9d1dc;
+}
+.rc-road-chip.r-moderate {
+  border-left-color: var(--r-moderate);
+}
+.rc-road-chip.r-high {
+  border-left-color: var(--r-high);
+}
+.rc-road-chip.r-severe {
+  border-left-color: var(--r-severe);
+}
+.rc-road-chip.r-no_travel {
+  border-left-color: var(--r-no_travel);
+}
+.pp-road {
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+}

@@ -138,3 +138,24 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "INFO")},
 }
+
+# --- Pakistan road feeds (used only for routes in Pakistan) -------------------
+# PMD fog bulletins (static HTML) and NHMP travel advisories (public JSON API).
+PMD_FOG_URLS = [
+    u.strip()
+    for u in os.environ.get(
+        "PMD_FOG_URLS",
+        "https://weather.gov.pk/nwfc/motorway-fog-update,https://weather.gov.pk/nwfc/highway-fog-update",
+    ).split(",")
+    if u.strip()
+]
+NHMP_API_URL = os.environ.get("NHMP_API_URL", "https://130.nhmp.gov.pk/api/v1/advisories").rstrip("/")
+# NHMP's gateway refuses many cloud IP ranges. When the direct call fails the
+# same public URL is read through this reader relay (empty string disables it).
+NHMP_RELAY_URL = os.environ.get("NHMP_RELAY_URL", "https://r.jina.ai/")
+PK_FEED_TIMEOUT = float(os.environ.get("PK_FEED_TIMEOUT", "8"))
+PMD_CACHE_SECONDS = 3600
+NHMP_CACHE_SECONDS = 600
+PK_FEED_FAIL_SECONDS = 300  # after a failure, do not retry (and wait) for this long
+PK_FEED_LAST_GOOD_SECONDS = 72 * 3600
+PMD_MAX_AGE_DAYS = int(os.environ.get("PMD_MAX_AGE_DAYS", "2"))

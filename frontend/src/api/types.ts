@@ -33,9 +33,74 @@ export interface CheckpointRisk {
   rain: RiskKey
   snow: RiskKey
   load_rule: RiskKey | null
-  drivers: Array<'wind' | 'rain' | 'snow'>
+  /** 'fog' (PMD fog bulletin) and 'road' (NHMP advisory) appear only on routes in Pakistan. */
+  drivers: Array<'wind' | 'rain' | 'snow' | 'fog' | 'road'>
   reasons: string[]
   data_complete: boolean
+  /** Weather-only level, present when a road feed raised the checkpoint. */
+  weather_level?: RiskKey
+}
+
+/** PMD fog for the 3-hour window containing a checkpoint's ETA (Pakistan only). */
+export interface CheckpointFog {
+  level: 'Shallow' | 'Moderate' | 'Dense'
+  risk: RiskKey
+  road: string
+  sector: string
+  window: string
+}
+
+export interface CheckpointRoad {
+  fog: CheckpointFog | null
+  advisories: Array<{ id: string; kind: RoadAlertKind; level: RiskKey; warning: boolean; label: string; road: string }>
+}
+
+export type RoadAlertKind = 'closure' | 'diversion' | 'contraflow' | 'partial' | 'works' | 'fog' | 'info'
+
+/** An NHMP travel advisory that lies on a route at its ETA. */
+export interface RoadAlert {
+  id: string
+  source: 'NHMP'
+  kind: RoadAlertKind
+  /** Risk floor it sets; 'low' for warnings and notices. */
+  level: RiskKey
+  /** Shown as a warning (closure, diversion, contraflow, lane closure, road works). */
+  warning: boolean
+  label: string
+  title: string
+  message: string
+  road: string
+  carriageway: string | null
+  start_mi: number
+  end_mi: number
+  eta: string
+  expires: string | null
+  checkpoints: number[]
+}
+
+export interface FogSector {
+  road: string
+  sector: string
+  start_mi: number
+  end_mi: number
+  peak: string
+  checkpoints: number[]
+}
+
+export type FeedStatus = 'ok' | 'cached' | 'stale' | 'unavailable'
+
+export interface RoadFeedState {
+  name: string
+  status: FeedStatus
+  detail: string
+  fetched_at: string | null
+  issued: string | null
+}
+
+export interface RoadFeeds {
+  region: 'PK'
+  pmd_fog: RoadFeedState & { matched_sectors: string[]; fog_checkpoints: number; unmapped_sectors?: string[] }
+  nhmp: RoadFeedState & { on_routes: number }
 }
 
 export interface Checkpoint {
@@ -48,6 +113,7 @@ export interface Checkpoint {
   hours: number
   weather: CheckpointWeather
   risk: CheckpointRisk
+  road?: CheckpointRoad
 }
 
 export interface Segment {
@@ -90,6 +156,8 @@ export interface RouteOption {
   rank: number
   recommended: boolean
   verdict: string
+  road_alerts?: RoadAlert[]
+  fog_sectors?: FogSector[]
 }
 
 export interface PlanResponse {
@@ -110,6 +178,8 @@ export interface PlanResponse {
   }
   warnings: string[]
   weather_sources?: string[]
+  /** Pakistan road feeds; absent for routes outside Pakistan. */
+  road_feeds?: RoadFeeds
   generated_at: string
   elapsed_ms: number
 }
