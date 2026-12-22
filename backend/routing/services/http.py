@@ -4,13 +4,22 @@ by the OSM-family public services) and a small retry policy."""
 from __future__ import annotations
 
 import logging
+import os
+import socket
 import time
 from typing import Any
 
 import requests
+import urllib3.util.connection as _u3conn
 from django.conf import settings
 
 log = logging.getLogger(__name__)
+
+# Some hosts (Render's free tier among them) resolve IPv6 addresses but have no
+# IPv6 route, so connections fail with "Network is unreachable". Connect over
+# IPv4 unless ALLOW_IPV6=1 is set.
+if os.environ.get("ALLOW_IPV6") != "1":
+    _u3conn.allowed_gai_family = lambda: socket.AF_INET
 
 _session: requests.Session | None = None
 
